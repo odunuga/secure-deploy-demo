@@ -1,4 +1,4 @@
-FROM python:3.13.18-slim-trixie AS builder
+FROM python:3.15.3-slim-trixie AS builder
 
 WORKDIR /build
 
@@ -6,7 +6,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --disable-pip-version-check --prefix=/install -r requirements.txt
 
 
-FROM python:3.13.18-slim-trixie
+FROM python:3.15.3-slim-trixie
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
