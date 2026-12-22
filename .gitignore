@@ -1,0 +1,17 @@
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.env
+
+# Terraform state can contain secrets. Never commit it.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+*.tfplan
+
+# Real server details stay out of Git.
+ansible/inventory.ini
+*.pem

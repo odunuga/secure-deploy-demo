@@ -1,0 +1,4 @@
+# AWS-0104: outbound traffic to any address.
+# Accepted: package mirrors, the image registry and Let's Encrypt have no fixed
+# IP ranges. The rule is limited to TCP ports 80 and 443.
+AWS-0104

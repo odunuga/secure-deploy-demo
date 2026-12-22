@@ -1,0 +1,22 @@
+http:
+  services:
+    api:
+      loadBalancer:
+        servers:
+          - url: http://api:8000
+        healthCheck:
+          path: /healthz
+          interval: 10s
+          timeout: 3s
+
+  middlewares:
+    rate-limit:
+      rateLimit:
+        average: 20
+        burst: 40
+    security-headers:
+      headers:
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: no-referrer
+        stsSeconds: 31536000 # Browsers only honour this over HTTPS.

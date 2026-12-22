@@ -1,0 +1,41 @@
+# Settings shared by local and production.
+# Local:      docker compose up --build   (also loads compose.override.yaml)
+# Production: Ansible combines this file with compose.prod.yaml
+
+name: secure-deploy-demo
+
+services:
+  api:
+    image: ${API_IMAGE:-secure-deploy-demo:local}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 100
+    mem_limit: 256m
+    networks: [backend]
+
+  traefik:
+    image: traefik:v3.8.3
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      # Routes come from files, so Traefik never needs the Docker socket.
+      - ./traefik/common.yml:/etc/traefik/dynamic/common.yml:ro
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping=true"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [edge, backend]
+
+networks:
+  edge:
+  backend:
+    internal: true # The API has no route to the internet.

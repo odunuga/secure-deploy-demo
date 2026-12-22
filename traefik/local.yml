@@ -1,0 +1,7 @@
+http:
+  routers:
+    api:
+      rule: Host(`localhost`)
+      entryPoints: [web]
+      middlewares: [rate-limit, security-headers]
+      service: api

@@ -1,0 +1,15 @@
+http:
+  routers:
+    api:
+      rule: Host(`{{ env "DOMAIN" }}`)
+      entryPoints: [websecure]
+      middlewares: [rate-limit, security-headers]
+      service: api
+      tls:
+        certResolver: letsencrypt
+        options: modern
+
+tls:
+  options:
+    modern:
+      minVersion: VersionTLS12

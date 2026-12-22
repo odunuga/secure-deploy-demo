@@ -1,0 +1,15 @@
+# Local development only: plain HTTP on http://localhost:8080
+
+services:
+  api:
+    build: .
+
+  traefik:
+    command:
+      - --ping=true
+      - --entrypoints.web.address=:80
+      - --providers.file.directory=/etc/traefik/dynamic
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./traefik/local.yml:/etc/traefik/dynamic/router.yml:ro

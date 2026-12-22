@@ -1,0 +1,110 @@
+---
+- name: Configure the server and deploy the application
+  hosts: web
+  become: true
+
+  vars:
+    app_dir: /opt/secure-deploy-demo
+
+  pre_tasks:
+    - name: Check that the required settings are present
+      ansible.builtin.assert:
+        that:
+          - domain is defined and domain | length > 0
+          - acme_email is defined and '@' in acme_email
+          - api_image is defined and ':' in api_image
+          - "'FULL_COMMIT_SHA' not in api_image"
+        fail_msg: Set domain, acme_email and api_image in inventory.ini
+
+  tasks:
+    - name: Install Docker and automatic security updates
+      ansible.builtin.apt:
+        name:
+          - docker.io
+          - docker-compose-v2
+          - unattended-upgrades
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Turn on automatic security updates
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/20auto-upgrades
+        content: |
+          APT::Periodic::Update-Package-Lists "1";
+          APT::Periodic::Unattended-Upgrade "1";
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Allow SSH keys only
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/00-hardening.conf
+        content: |
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          PermitRootLogin no
+        owner: root
+        group: root
+        mode: "0644"
+        validate: /usr/sbin/sshd -t -f %s
+      notify: Reload SSH
+
+    - name: Start Docker
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Create the application directory
+      ansible.builtin.file:
+        path: "{{ app_dir }}/traefik"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Copy the Compose and Traefik files
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../{{ item }}"
+        dest: "{{ app_dir }}/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - compose.yaml
+        - compose.prod.yaml
+        - traefik/common.yml
+        - traefik/prod.yml
+      register: config_files
+
+    - name: Write the environment file
+      ansible.builtin.template:
+        src: env.j2
+        dest: "{{ app_dir }}/.env"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Pull the images
+      ansible.builtin.command:
+        cmd: docker compose -f compose.yaml -f compose.prod.yaml pull --quiet
+        chdir: "{{ app_dir }}"
+      changed_when: false
+
+    - name: Start the application and wait until it is healthy
+      ansible.builtin.command:
+        cmd: >-
+          docker compose -f compose.yaml -f compose.prod.yaml up
+          --detach --wait --wait-timeout 90 --remove-orphans
+          {{ '--force-recreate' if config_files is changed else '' }}
+        chdir: "{{ app_dir }}"
+      register: compose_up
+      changed_when: >-
+        'Started' in compose_up.stderr or 'Recreated' in compose_up.stderr
+
+  handlers:
+    - name: Reload SSH
+      ansible.builtin.service:
+        name: ssh
+        state: reloaded
